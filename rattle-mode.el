@@ -1,4 +1,4 @@
-;;; rattle-mode.el --- Major mode for Rattle source files  -*- lexical-binding: t; -*-
+;;; rattle-mode.el --- Major modes for Rattle and AnTT  -*- lexical-binding: t; -*-
 
 ;; Version: 0.1
 ;; Package-Requires: ((emacs "27.1"))
@@ -147,6 +147,73 @@
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.rt\\'" . rattle-mode))
+
+(defvar rattle-antt-mode-syntax-table
+  (let ((table (make-syntax-table)))
+    (modify-syntax-entry ?{ "(}1n" table)
+    (modify-syntax-entry ?} "){4n" table)
+    (modify-syntax-entry ?- "_ 23n" table)
+    (modify-syntax-entry ?\n "> b" table)
+    (dolist (c '(?' ?? ?« ?»))
+      (modify-syntax-entry c "_" table))
+    table))
+
+(defconst rattle-antt--syntax-propertize
+  (syntax-propertize-rules
+   ;; A line comment starts at a token boundary.  After { the first
+   ;; dash already belongs to the opening block comment delimiter.
+   ((rx (or bol blank (any "\"(),.;@}»⦃⦄")) (group "-") "-") (1 "< b"))
+   ((rx symbol-start "b" (group "'")
+        (or (not (any "'\\\n")) (seq "\\" (or (seq "x" xdigit xdigit) nonl)))
+        (group "'"))
+    (1 "\"") (2 "\""))))
+
+(defconst rattle-antt--font-lock-keywords
+  `((,(regexp-opt
+       '("abbrev" "as" "axiom" "coe" "com" "data" "deriving" "do" "elim"
+         "fcoe" "from" "hcom" "in" "infix" "infixl" "infixr" "instance"
+         "let" "mod" "module" "mutual" "open" "package" "pattern" "pub"
+         "record" "ruleset" "tcoe" "unfold" "unfoldable" "unfolding"
+         "use" "where" "λ") 'symbols)
+     . font-lock-keyword-face)
+    (,(rx symbol-start "?" (* (or word (syntax symbol)))) . font-lock-warning-face)
+    (,(rx (or "{!" "!}")) . font-lock-warning-face)
+    (,(rx symbol-start (or upper (any "ℕℤℚℝ𝕀𝔽")) (* (or word (syntax symbol))))
+     . font-lock-type-face)
+    (,(rx bol (* blank)
+          (* (or "pub" "abbrev" "axiom" "unfoldable" "instance" "pattern" "ruleset")
+             (+ blank))
+          (group (+ (or word (syntax symbol))))
+          (* blank) (? "{" (* (not (any "}\n"))) "}" (* blank)) (any ":="))
+     (1 font-lock-function-name-face))
+    (,(regexp-opt '("grind" "grind_qf" "omega" "refl" "rw" "simp" "hlevel"
+                    "search" "absurd" "only") 'symbols)
+     . font-lock-builtin-face)
+    (,(rx symbol-start (or "true" "false" (seq digit (* (or word "_")))) symbol-end)
+     . font-lock-constant-face)
+    (,(rx symbol-start (any "→↦×≡≢≤≥⊎⊤⊥") symbol-end) . font-lock-builtin-face)))
+
+(defun rattle-antt--indent-line ()
+  "Follow the previous line on blank lines, preserving AnTT layout elsewhere."
+  (if (save-excursion (back-to-indentation) (eolp))
+      (indent-relative t t)
+    'noindent))
+
+;;;###autoload
+(define-derived-mode rattle-antt-mode prog-mode "AnTT"
+  "Major mode for AnTT specifications and proofs."
+  (setq-local font-lock-defaults '(rattle-antt--font-lock-keywords))
+  (setq-local syntax-propertize-function rattle-antt--syntax-propertize)
+  (setq-local comment-start "-- ")
+  (setq-local comment-end "")
+  (setq-local comment-start-skip (rx (or "--" "{-") (* blank)))
+  (setq-local indent-tabs-mode nil)
+  (setq-local tab-width 2)
+  (setq-local electric-indent-inhibit t)
+  (setq-local indent-line-function #'rattle-antt--indent-line))
+
+;;;###autoload
+(add-to-list 'auto-mode-alist '("\\.antt\\'" . rattle-antt-mode))
 
 (provide 'rattle-mode)
 ;;; rattle-mode.el ends here

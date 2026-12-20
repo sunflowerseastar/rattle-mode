@@ -100,4 +100,64 @@
     (should-not (rattle-test--face "number"))
     (should-not (rattle-test--face "from"))))
 
+(ert-deftest rattle-test-antt-file ()
+  (with-temp-buffer
+    (setq buffer-file-name "Invariants.antt")
+    (set-auto-mode)
+    (should (eq major-mode 'rattle-antt-mode))
+    (insert "loop-id = λ now. ?step\n")
+    (comment-region (point-min) (point-max))
+    (should (equal (buffer-string) "-- loop-id = λ now. ?step\n"))
+    (uncomment-region (point-min) (point-max))
+    (should (equal (buffer-string) "loop-id = λ now. ?step\n"))))
+
+(ert-deftest rattle-test-antt-proofs ()
+  (with-temp-buffer
+    (rattle-antt-mode)
+    (insert "from std.Path use refl\n"
+            "abbrev pub count-bound {𝓁} : ℕ → Type 0\n"
+            "count-bound = record { loop-id = λ now. ?goal }\n"
+            "pub ruleset default_tactic = (omega, grind)\n")
+    (font-lock-ensure)
+    (dolist (entry '(("from" . font-lock-keyword-face)
+                     ("pub" . font-lock-keyword-face)
+                     ("count-bound" . font-lock-function-name-face)
+                     ("ℕ" . font-lock-type-face)
+                     ("Type" . font-lock-type-face)
+                     ("λ" . font-lock-keyword-face)
+                     ("?goal" . font-lock-warning-face)
+                     ("default_tactic" . font-lock-function-name-face)
+                     ("omega" . font-lock-builtin-face)))
+      (should (eq (rattle-test--face (car entry)) (cdr entry))))))
+
+(ert-deftest rattle-test-antt-syntax ()
+  (with-temp-buffer
+    (rattle-antt-mode)
+    (insert "{-- outer {- inner -} still --}\n"
+            "x = a--b «in» -- line\n"
+            "y = \"-- string\"\n"
+            "z = b'\"'\n"
+            "pub data Tree : Type 0 where\n")
+    (font-lock-ensure)
+    (should (eq (rattle-test--face "still") 'font-lock-comment-face))
+    (should (eq (rattle-test--face "line") 'font-lock-comment-face))
+    (should (eq (rattle-test--face "string") 'font-lock-string-face))
+    (should (eq (rattle-test--face "Tree") 'font-lock-type-face))
+    (should-not (rattle-test--face "--b"))
+    (should-not (rattle-test--face "in»"))
+    (should (zerop (car (syntax-ppss (point-max)))))
+    (should-not (syntax-ppss-context (syntax-ppss (point-max))))))
+
+(ert-deftest rattle-test-antt-layout ()
+  (with-temp-buffer
+    (rattle-antt-mode)
+    (insert "pub data Tree : Type 0 where\n  leaf : Tree\n\nroot : Tree\nroot = leaf\n")
+    (let ((before (buffer-string)))
+      (indent-region (point-min) (point-max))
+      (should (equal (buffer-string) before)))
+    (goto-char (point-min))
+    (forward-line 2)
+    (indent-according-to-mode)
+    (should (= (current-indentation) 2))))
+
 ;;; rattle-mode-test.el ends here

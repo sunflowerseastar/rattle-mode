@@ -1,6 +1,6 @@
 # rattle-mode
 
-Emacs major mode for Rattle (`.rt`) files.
+Emacs major modes for Rattle (`.rt`) and AnTT (`.antt`).
 
 ## Installation
 
@@ -12,7 +12,8 @@ following to your init file.
 ```elisp
 (use-package rattle-mode
   :load-path "~/.emacs.d/rattle-mode"
-  :mode "\\.rt\\'")
+  :mode (("\\.rt\\'" . rattle-mode)
+         ("\\.antt\\'" . rattle-antt-mode)))
 ```
 
 ### Manually
